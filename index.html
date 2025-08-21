@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>8-Lane Car Dodge Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: white;
+            font-family: 'Arial', sans-serif;
+            overflow: hidden;
+            color: black;
+        }
+
+        .game-container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+            background: white;
+        }
+
+        .road {
+            width: 100%;
+            height: 100%;
+            background: #2c2c2c;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .lane {
+            width: 12.5%;
+            height: 100%;
+            border-right: 3px solid black;
+            position: absolute;
+            top: 0;
+        }
+
+        .lane:last-child {
+            border-right: none;
+        }
+
+        .lane-markings {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background-image: repeating-linear-gradient(
+                to bottom,
+                transparent 0px,
+                transparent 40px,
+                #ffffff 40px,
+                #ffffff 80px,
+                transparent 80px,
+                transparent 120px
+            );
+            animation: roadMove 1s linear infinite;
+        }
+
+        @keyframes roadMove {
+            from { transform: translateY(-120px); }
+            to { transform: translateY(0); }
+        }
+
+        .car {
+            width: 80px;
+            height: 120px;
+            position: absolute;
+            bottom: 50px;
+            transition: left 0.2s ease;
+            z-index: 10;
+        }
+
+        .player-car {
+            background: linear-gradient(45deg, #ff4444, #cc0000);
+            border-radius: 15px 15px 5px 5px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+        }
+
+        .player-car::before {
+            content: '';
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            right: 10px;
+            height: 30px;
+            background: linear-gradient(135deg, #87CEEB, #4169E1);
+            border-radius: 10px;
+            opacity: 0.8;
+        }
+
+        .player-car::after {
+            content: '';
+            position: absolute;
+            bottom: 10px;
+            left: 15px;
+            right: 15px;
+            height: 20px;
+            background: #333;
+            border-radius: 10px;
+        }
+
+        .enemy-car {
+            background: linear-gradient(45deg, #4169E1, #1e3c72);
+            border-radius: 15px 15px 5px 5px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+            animation: enemyMove 3s linear;
+        }
+
+        .enemy-car::before {
+            content: '';
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            right: 10px;
+            height: 30px;
+            background: linear-gradient(135deg, #87CEEB, #4169E1);
+            border-radius: 10px;
+            opacity: 0.8;
+        }
+
+        .enemy-car::after {
+            content: '';
+            position: absolute;
+            bottom: 10px;
+            left: 15px;
+            right: 15px;
+            height: 20px;
+            background: #333;
+            border-radius: 10px;
+        }
+
+        @keyframes enemyMove {
+            from { top: -120px; }
+            to { top: 100vh; }
+        }
+
+        .ui-panel {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 20px;
+            border-radius: 15px;
+            backdrop-filter: blur(10px);
+            z-index: 100;
+        }
+
+        .score {
+            font-size: 24px;
+            margin-bottom: 10px;
+            color: #00ff00;
+            text-shadow: 0 0 10px #00ff00;
+        }
+
+        .level {
+            font-size: 18px;
+            color: #ffff00;
+        }
+
+        .game-over {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.9);
+            padding: 40px;
+            border-radius: 20px;
+            text-align: center;
+            display: none;
+            z-index: 200;
+            backdrop-filter: blur(15px);
+            border: 2px solid #ff4444;
+        }
+
+        .game-over h2 {
+            color: #ff4444;
+            margin-bottom: 20px;
+            font-size: 36px;
+            text-shadow: 0 0 15px #ff4444;
+        }
+
+        .final-score {
+            font-size: 24px;
+            margin: 20px 0;
+            color: #00ff00;
+        }
+
+        .restart-btn {
+            background: linear-gradient(45deg, #00ff00, #00cc00);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            font-size: 18px;
+            border-radius: 10px;
+            cursor: pointer;
+            margin: 10px;
+            transition: all 0.3s ease;
+        }
+
+        .restart-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 5px 15px rgba(0, 255, 0, 0.3);
+        }
+
+        .controls-info {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 15px;
+            border-radius: 10px;
+            font-size: 14px;
+            backdrop-filter: blur(10px);
+            color: white;
+        }
+
+        .start-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(255, 255, 255, 0.95);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 300;
+            backdrop-filter: blur(10px);
+        }
+
+        .start-screen h1 {
+            font-size: 48px;
+            color: #333;
+            margin-bottom: 20px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .start-screen p {
+            font-size: 18px;
+            color: #666;
+            margin: 10px 0;
+            text-align: center;
+        }
+
+        .start-btn {
+            background: linear-gradient(45deg, #4CAF50, #45a049);
+            color: white;
+            border: none;
+            padding: 20px 40px;
+            font-size: 24px;
+            border-radius: 10px;
+            cursor: pointer;
+            margin: 20px 10px;
+            transition: all 0.3s ease;
+        }
+
+        .start-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 5px 15px rgba(76, 175, 80, 0.3);
+        }
+
+        .controls-preview {
+            background: rgba(0, 0, 0, 0.1);
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+            text-align: center;
+        }
+
+        .esp-setup {
+            background: rgba(0, 100, 200, 0.1);
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+            text-align: center;
+            border: 2px solid #0066cc;
+        }
+
+        .esp-input {
+            width: 200px;
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 5px;
+            border: 2px solid #ccc;
+            font-size: 16px;
+            text-align: center;
+        }
+
+        .connection-status {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 15px;
+            border-radius: 10px;
+            backdrop-filter: blur(10px);
+            color: white;
+            display: none;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+
+        .connected { background: #00ff00; }
+        .disconnected { background: #ff4444; }
+    </style>
+</head>
+<body>
+    <div class="start-screen" id="startScreen">
+        <h1>🏎️ 8-Lane Car Dodge Game</h1>
+        
+        <div class="esp-setup">
+            <h3>ESP32 WebSocket Connection (Optional)</h3>
+            <p>Enter your ESP32 IP address if you want to use physical buttons:</p>
+            <input type="text" id="espIP" class="esp-input" placeholder="e.g., 192.168.1.100" value="">
+            <br>
+            <button class="start-btn" onclick="connectAndStart()" style="background: linear-gradient(45deg, #0066cc, #004499);">Connect ESP32 & Start</button>
+        </div>
+        
+        <div class="controls-preview">
+            <p><strong>Keyboard Controls:</strong> A/D or Left/Right Arrow Keys</p>
+            <p><strong>Objective:</strong> Avoid the incoming cars and score points!</p>
+            <p>Move exactly 1 lane at a time - precision is key!</p>
+        </div>
+        
+        <button class="start-btn" onclick="startGame()">Start Game (Keyboard Only)</button>
+    </div>
+
+    <div class="game-container">
+        <div class="road">
+            <div class="lane-markings"></div>
+            <!-- 8 lanes -->
+            <div class="lane" style="left: 0%"></div>
+            <div class="lane" style="left: 12.5%"></div>
+            <div class="lane" style="left: 25%"></div>
+            <div class="lane" style="left: 37.5%"></div>
+            <div class="lane" style="left: 50%"></div>
+            <div class="lane" style="left: 62.5%"></div>
+            <div class="lane" style="left: 75%"></div>
+            <div class="lane" style="left: 87.5%"></div>
+            
+            <div class="car player-car" id="playerCar"></div>
+        </div>
+    </div>
+
+    <div class="ui-panel">
+        <div class="score">Score: <span id="score">0</span></div>
+        <div class="level">Level: <span id="level">1</span></div>
+        <div style="font-size: 12px; color: #ccc; margin-top: 10px;">
+            Lane: <span id="currentLane">4</span>/8
+        </div>
+    </div>
+
+    <div class="connection-status" id="connectionStatus">
+        <div>ESP32: <span class="status-indicator disconnected" id="espStatus"></span><span id="statusText">Disconnected</span></div>
+    </div>
+
+    <div class="controls-info">
+        <div><strong>Keyboard:</strong> A/D or ←/→</div>
+        <div><strong>Movement:</strong> 1 lane at a time</div>
+        <div>Avoid the cars!</div>
+    </div>
+
+    <div class="game-over" id="gameOver">
+        <h2>GAME OVER!</h2>
+        <div class="final-score">Final Score: <span id="finalScore">0</span></div>
+        <button class="restart-btn" onclick="restartGame()">Play Again</button>
+    </div>
+
+    <script>
+        class CarDodgeGame {
+            constructor() {
+                this.playerCar = document.getElementById('playerCar');
+                this.currentLane = 3; // Start in lane 3 (0-7, so this is the 4th lane)
+                this.score = 0;
+                this.level = 1;
+                this.gameRunning = false;
+                this.enemyCars = [];
+                this.gameSpeed = 2000;
+                this.enemySpeed = 2500;
+                this.baseGameSpeed = 2000;
+                this.baseEnemySpeed = 2500;
+                this.laneWidth = window.innerWidth / 8;
+                
+                // ESP32 WebSocket connection
+                this.espSocket = null;
+                this.espConnected = false;
+                
+                // Movement cooldown to prevent rapid movement
+                this.lastMoveTime = 0;
+                this.moveCooldown = 150; // 150ms between moves
+                
+                this.initializeGame();
+                this.setupEventListeners();
+                this.updateCarPosition();
+                this.updateLaneDisplay();
+                
+                // Make functions globally accessible
+                window.startGame = () => this.startGameplay();
+                window.connectAndStart = () => this.connectESPAndStart();
+                window.restartGame = () => this.restart();
+            }
+
+            initializeGame() {
+                this.gameRunning = false;
+                console.log('Game initialized - Choose connection option');
+            }
+
+            startGameplay() {
+                console.log('Starting game...');
+                this.gameRunning = true;
+                const startScreen = document.getElementById('startScreen');
+                if (startScreen) {
+                    startScreen.style.display = 'none';
+                }
+                
+                // Show connection status if ESP32 is connected
+                if (this.espConnected) {
+                    document.getElementById('connectionStatus').style.display = 'block';
+                }
+                
+                this.startEnemySpawn();
+                this.startScoreCounter();
+                console.log('Game started! Use keyboard (A/D or arrows) or ESP32 controls');
+            }
+
+            async connectESPAndStart() {
+                const espIP = document.getElementById('espIP').value.trim();
+                if (!espIP) {
+                    alert('Please enter ESP32 IP address');
+                    return;
+                }
+                
+                await this.connectESP32(espIP);
+                this.startGameplay();
+            }
+
+            setupEventListeners() {
+                // Keyboard controls with cooldown
+                document.addEventListener('keydown', (e) => {
+                    if (!this.gameRunning) return;
+                    
+                    const now = Date.now();
+                    if (now - this.lastMoveTime < this.moveCooldown) return;
+                    
+                    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+                        this.moveLeft();
+                        this.lastMoveTime = now;
+                    } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+                        this.moveRight();
+                        this.lastMoveTime = now;
+                    }
+                });
+            }
+
+            connectESP32(ip) {
+                return new Promise((resolve) => {
+                    const wsUrl = `ws://${ip}:81`;
+                    console.log(`Connecting to ESP32: ${wsUrl}`);
+                    
+                    this.espSocket = new WebSocket(wsUrl);
+                    
+                    this.espSocket.onopen = () => {
+                        this.espConnected = true;
+                        this.updateESPStatus();
+                        console.log('ESP32 connected successfully');
+                        resolve(true);
+                    };
+                    
+                    this.espSocket.onmessage = (event) => {
+                        this.processESPData(event.data);
+                    };
+                    
+                    this.espSocket.onclose = () => {
+                        this.espConnected = false;
+                        this.updateESPStatus();
+                        console.log('ESP32 connection closed');
+                        resolve(false);
+                    };
+                    
+                    this.espSocket.onerror = (error) => {
+                        this.espConnected = false;
+                        this.updateESPStatus();
+                        console.log('ESP32 connection error');
+                        alert('Could not connect to ESP32. Starting with keyboard only.');
+                        resolve(false);
+                    };
+                    
+                    // Timeout after 5 seconds
+                    setTimeout(() => {
+                        if (!this.espConnected) {
+                            console.log('ESP32 connection timeout');
+                            alert('ESP32 connection timeout. Starting with keyboard only.');
+                            resolve(false);
+                        }
+                    }, 5000);
+                });
+            }
+
+            processESPData(data) {
+                const trimmedData = data.trim();
+                console.log('ESP32:', trimmedData);
+                
+                if (!this.gameRunning) return;
+                
+                const now = Date.now();
+                if (now - this.lastMoveTime < this.moveCooldown) return;
+                
+                if (trimmedData === 'LEFT') {
+                    this.moveLeft();
+                    this.lastMoveTime = now;
+                } else if (trimmedData === 'RIGHT') {
+                    this.moveRight();
+                    this.lastMoveTime = now;
+                }
+            }
+
+            updateESPStatus() {
+                const statusIndicator = document.getElementById('espStatus');
+                const statusText = document.getElementById('statusText');
+                
+                if (this.espConnected) {
+                    statusIndicator.className = 'status-indicator connected';
+                    statusText.textContent = 'Connected';
+                } else {
+                    statusIndicator.className = 'status-indicator disconnected';
+                    statusText.textContent = 'Disconnected';
+                }
+            }
+
+            moveLeft() {
+                if (this.currentLane > 0) {
+                    this.currentLane--;
+                    this.updateCarPosition();
+                    this.updateLaneDisplay();
+                    console.log(`Moved LEFT to lane ${this.currentLane + 1}`);
+                }
+            }
+
+            moveRight() {
+                if (this.currentLane < 7) {
+                    this.currentLane++;
+                    this.updateCarPosition();
+                    this.updateLaneDisplay();
+                    console.log(`Moved RIGHT to lane ${this.currentLane + 1}`);
+                }
+            }
+
+            updateCarPosition() {
+                const leftPosition = (this.currentLane * this.laneWidth) + (this.laneWidth - 80) / 2;
+                this.playerCar.style.left = leftPosition + 'px';
+            }
+
+            updateLaneDisplay() {
+                document.getElementById('currentLane').textContent = this.currentLane + 1;
+            }
+
+            startEnemySpawn() {
+                if (!this.gameRunning) return;
+
+                this.spawnEnemyCar();
+                
+                if (this.score > 0 && this.score % 5 === 0) {
+                    this.level = Math.floor(this.score / 5) + 1;
+                    this.gameSpeed = Math.max(500, this.gameSpeed - 75);
+                    this.enemySpeed = Math.max(800, this.enemySpeed - 50);
+                    document.getElementById('level').textContent = this.level;
+                    console.log(`Level ${this.level}: Spawn=${this.gameSpeed}ms, Speed=${this.enemySpeed}ms`);
+                }
+
+                setTimeout(() => this.startEnemySpawn(), this.gameSpeed);
+            }
+
+            spawnEnemyCar() {
+                const carsToSpawn = Math.min(Math.floor(this.level / 3) + 1, 3);
+                
+                for (let i = 0; i < carsToSpawn; i++) {
+                    setTimeout(() => {
+                        if (!this.gameRunning) return;
+                        
+                        const enemyCar = document.createElement('div');
+                        enemyCar.className = 'car enemy-car';
+                        
+                        const lane = Math.floor(Math.random() * 8);
+                        const leftPosition = (lane * this.laneWidth) + (this.laneWidth - 80) / 2;
+                        
+                        enemyCar.style.left = leftPosition + 'px';
+                        enemyCar.style.animationDuration = (this.enemySpeed / 1000) + 's';
+                        
+                        document.querySelector('.road').appendChild(enemyCar);
+                        this.enemyCars.push({ element: enemyCar, lane: lane });
+
+                        setTimeout(() => {
+                            if (enemyCar.parentNode) {
+                                enemyCar.parentNode.removeChild(enemyCar);
+                                this.enemyCars = this.enemyCars.filter(car => car.element !== enemyCar);
+                            }
+                        }, this.enemySpeed);
+
+                        this.checkCollisionForCar(enemyCar, lane);
+                    }, i * 200);
+                }
+            }
+
+            checkCollisionForCar(enemyCar, enemyLane) {
+                const checkInterval = setInterval(() => {
+                    if (!this.gameRunning || !enemyCar.parentNode) {
+                        clearInterval(checkInterval);
+                        return;
+                    }
+
+                    const enemyRect = enemyCar.getBoundingClientRect();
+                    const playerRect = this.playerCar.getBoundingClientRect();
+
+                    if (enemyLane === this.currentLane && 
+                        enemyRect.bottom >= playerRect.top && 
+                        enemyRect.top <= playerRect.bottom) {
+                        this.gameOver();
+                        clearInterval(checkInterval);
+                    }
+                }, 50);
+            }
+
+            startScoreCounter() {
+                if (!this.gameRunning) return;
+
+                setTimeout(() => {
+                    this.score++;
+                    document.getElementById('score').textContent = this.score;
+                    this.startScoreCounter();
+                }, 100);
+            }
+
+            gameOver() {
+                this.gameRunning = false;
+                document.getElementById('finalScore').textContent = this.score;
+                document.getElementById('gameOver').style.display = 'block';
+                console.log('Game Over - Final Score:', this.score);
+
+                this.enemyCars.forEach(car => {
+                    if (car.element.parentNode) {
+                        car.element.parentNode.removeChild(car.element);
+                    }
+                });
+                this.enemyCars = [];
+            }
+
+            restart() {
+                this.gameRunning = false;
+                this.score = 0;
+                this.level = 1;
+                this.currentLane = 3; // Back to lane 4
+                this.gameSpeed = this.baseGameSpeed;
+                this.enemySpeed = this.baseEnemySpeed;
+
+                document.getElementById('score').textContent = '0';
+                document.getElementById('level').textContent = '1';
+                document.getElementById('gameOver').style.display = 'none';
+                document.getElementById('connectionStatus').style.display = 'none';
+                
+                const startScreen = document.getElementById('startScreen');
+                if (startScreen) {
+                    startScreen.style.display = 'flex';
+                }
+
+                this.enemyCars.forEach(car => {
+                    if (car.element.parentNode) {
+                        car.element.parentNode.removeChild(car.element);
+                    }
+                });
+                this.enemyCars = [];
+
+                this.updateCarPosition();
+                this.updateLaneDisplay();
+                console.log('Game restarted - Choose connection option');
+            }
+        }
+
+        // Initialize game when page loads
+        let game;
+        window.addEventListener('load', () => {
+            game = new CarDodgeGame();
+        });
+
+        // Handle window resize
+        window.addEventListener('resize', () => {
+            if (game) {
+                game.laneWidth = window.innerWidth / 8;
+                game.updateCarPosition();
+            }
+        });
+    </script>
+</body>
+</html>
